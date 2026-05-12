@@ -1,0 +1,30 @@
+/**
+ * The Cerberus-16 computer.
+ * A 16-bit RISC machine.
+ */
+CHIP Computer {
+    IN reset;
+
+    PARTS:
+    // CPU
+    CPU(
+        instruction=instruction,
+        inM=memOut,
+        reset=reset,
+        outM=outM,
+        writeM=writeM,
+        addressM=addressM,
+        pc=pc
+    );
+
+    // Instruction Memory
+    InstructionMemory(address=pc, out=instruction);
+
+    // Data Memory
+    DataMemory(
+        in=outM,
+        address=addressM,
+        load=writeM,
+        out=memOut
+    );
+}

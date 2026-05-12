@@ -1,0 +1,25 @@
+CHIP Add16 {
+
+    IN a[16], b[16];
+    OUT sum[16];
+    PARTS:
+        /// Block 0: bits 0-3
+        Add4(a=a[0..3], b=b[0..3], c=false, sum=sum[0..3], carry=c1);
+
+        /// Block 1: bits 4-7
+        Add4(a=a[4..7], b=b[4..7], c=false, sum=s1_0, carry=c2_0);
+        Add4(a=a[4..7], b=b[4..7], c=true,  sum=s1_1, carry=c2_1);
+        Mux4(a=s1_0, b=s1_1, sel=c1, out=sum[4..7]);
+        Mux(a=c2_0, b=c2_1, sel=c1, out=c2);
+
+        // Block 2: bits 8-11
+        Add4(a=a[8..11], b=b[8..11], c=false, sum=s2_0, carry=c3_0);
+        Add4(a=a[8..11], b=b[8..11], c=true,  sum=s2_1, carry=c3_1);
+        Mux4(a=s2_0, b=s2_1, sel=c2, out=sum[8..11]);
+        Mux(a=c3_0, b=c3_1, sel=c2, out=c3);
+
+        //// Block 3: bits 12-15
+        Add4(a=a[12..15], b=b[12..15], c=false, sum=s3_0, carry=c4_0);
+        Add4(a=a[12..15], b=b[12..15], c=true,  sum=s3_1, carry=c4_1);
+        Mux4(a=s3_0, b=s3_1, sel=c3, out=sum[12..15]);
+}

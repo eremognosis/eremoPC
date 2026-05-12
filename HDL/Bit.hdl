@@ -1,0 +1,9 @@
+CHIP Bit {
+
+    IN data, load;
+    OUT out;
+    PARTS:
+        DFF(in=o2, out=out, out=o1);
+        Mux(a=data, b=o1, sel=load, out=o2);
+        
+}

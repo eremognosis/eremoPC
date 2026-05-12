@@ -1,0 +1,47 @@
+/**
+ * Data Memory (RAM).
+ * A 64K-word read-write memory.
+ * The address space is 16-bit, but we only use 15 bits for 64K.
+ * 
+ * Memory Map:
+ * - 0x0000 - 0x3FFF: General Purpose RAM (16K)
+ * - 0x4000 - 0x7FFF: Screen Memory Map (16K)
+ * - 0x8000:         Keyboard Buffer
+ */
+CHIP DataMemory {
+    IN  in[16],
+        address[15],
+        load;
+    OUT out[16];
+
+    PARTS:
+    // Address decoding
+    Not(in=address[14], out=notAddr14);
+    And(a=notAddr14, b=true, out=isRam);
+
+    And(a=address[14], b=notAddr13, out=isScreen);
+    Not(in=address[13], out=notAddr13);
+
+    And(a=address[15], b=true, out=isKeyboard);
+
+    // RAM
+    RAM16K(in=in, address=address[0..13], load=loadRam, out=ramOut);
+    And(a=isRam, b=load, out=loadRam);
+
+    // Screen
+    Screen(in=in, address=address[0..12], load=loadScreen, out=screenOut);
+    And(a=isScreen, b=load, out=loadScreen);
+
+    // Keyboard
+    Keyboard(out=keyboardOut);
+
+    // Mux to select the output
+    Mux4Way16(
+        a=ramOut,
+        b=screenOut,
+        c=keyboardOut,
+        d=false, // Unused
+        sel={address[14], address[15]},
+        out=out
+    );
+}

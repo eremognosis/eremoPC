@@ -1,0 +1,189 @@
+/**
+ * The Cerberus-16 CPU.
+ * Executes instructions according to the Cerberus-16 ISA.
+ * 
+ * Inputs:
+ * - instruction[16]: The instruction to execute.
+ * - inM[16]:         The value from data memory (for LW).
+ * - reset:           If 1, reset the CPU and start from address 0.
+ *
+ * Outputs:
+ * - outM[16]:        The value to write to data memory (for SW).
+ * - writeM:          1 if the current instruction is SW.
+ * - addressM[15]:    The address in data memory for LW/SW.
+ * - pc[15]:          The address of the next instruction.
+ */
+CHIP CPU {
+    IN  instruction[16],
+        inM[16],
+        reset;
+
+    OUT outM[16],
+        writeM,
+        addressM[15],
+        pc[15];
+
+    PARTS:
+    // Instruction decoding
+    // Opcode is in bits 12-15
+    And(a=instruction[15], b=true, out=op3);
+    And(a=instruction[14], b=true, out=op2);
+    And(a=instruction[13], b=true, out=op1);
+    And(a=instruction[12], b=true, out=op0);
+
+    // Register addresses
+    // Rd: bits 9-11
+    // Rs: bits 6-8
+    // Rt: bits 3-5
+    DMux(in=true, sel=instruction[11], a=rd2, b=rd2);
+    DMux(in=true, sel=instruction[10], a=rd1, b=rd1);
+    DMux(in=true, sel=instruction[9], a=rd0, b=rd0);
+
+    DMux(in=true, sel=instruction[8], a=rs2, b=rs2);
+    DMux(in=true, sel=instruction[7], a=rs1, b=rs1);
+    DMux(in=true, sel=instruction[6], a=rs0, b=rs0);
+
+    DMux(in=true, sel=instruction[5], a=rt2, b=rt2);
+    DMux(in=true, sel=instruction[4], a=rt1, b=rt1);
+    DMux(in=true, sel=instruction[3], a=rt0, b=rt0);
+
+    // Immediate values
+    // I-Type: bits 0-5
+    // L-Type: bits 0-7
+    
+    // Control Logic
+    // Opcode decoding
+    Not(in=instruction[15], out=nop3);
+    Not(in=instruction[14], out=nop2);
+    Not(in=instruction[13], out=nop1);
+    Not(in=instruction[12], out=nop0);
+
+    // R-Type: 0000
+    And(a=nop3, b=nop2, out=a1);
+    And(a=nop1, b=nop0, out=a2);
+    And(a=a1, b=a2, out=isRType);
+
+    // LW: 0001
+    And(a=nop3, b=nop2, out=b1);
+    And(a=nop1, b=instruction[12], out=b2);
+    And(a=b1, b=b2, out=isLW);
+
+    // SW: 0010
+    And(a=nop3, b=nop2, out=c1);
+    And(a=instruction[13], b=nop0, out=c2);
+    And(a=c1, b=c2, out=isSW);
+
+    // BEQ: 0011
+    And(a=nop3, b=nop2, out=d1);
+    And(a=instruction[13], b=instruction[12], out=d2);
+    And(a=d1, b=d2, out=isBEQ);
+
+    // LLI: 0100
+    And(a=nop3, b=instruction[14], out=e1);
+    And(a=nop1, b=nop0, out=e2);
+    And(a=e1, b=e2, out=isLLI);
+
+    // LUI: 0101
+    And(a=nop3, b=instruction[14], out=f1);
+    And(a=nop1, b=instruction[12], out=f2);
+    And(a=f1, b=f2, out=isLUI);
+
+    // Control signal generation
+    Or(a=isRType, b=isLW, out=g1);
+    Or(a=isLLI, b=isLUI, out=g2);
+    Or(a=g1, b=g2, out=regWrite);
+
+    Or(a=isLW, b=isSW, out=h1);
+    Or(a=isLLI, b=isLUI, out=h2);
+    Or(a=h1, b=h2, out=aluSrc);
+
+    And(a=isSW, b=true, out=writeM);
+    And(a=isLW, b=true, out=memToReg);
+
+    And(a=isBEQ, b=zero, out=pcSrc);
+
+    // ALU control
+    // For R-Type, the ALU control is the last 4 bits of the instruction.
+    // For other instructions, we need to set it appropriately.
+    // For LW/SW, we need to do an ADD.
+    // For LLI/LUI, we can just pass through the immediate value.
+    Mux4(a=instruction[0..3], b=0, sel=isLW, out=aluControl1); // ADD for LW
+    Mux4(a=aluControl1, b=0, sel=isSW, out=aluControl2); // ADD for SW
+    Mux4(a=aluControl2, b=8, sel=isLLI, out=aluControl3); // Pass through for LLI
+    Mux4(a=aluControl3, b=8, sel=isLUI, out=aluControl); // Pass through for LUI
+
+    // Immediate value processing
+    // Sign-extend 6-bit immediate for I-Type
+    And16(a=false, b=false, out=imm6);
+    Or(a=instruction[0], b=false, out=imm6[0]);
+    Or(a=instruction[1], b=false, out=imm6[1]);
+    Or(a=instruction[2], b=false, out=imm6[2]);
+    Or(a=instruction[3], b=false, out=imm6[3]);
+    Or(a=instruction[4], b=false, out=imm6[4]);
+    Or(a=instruction[5], b=false, out=imm6[5]);
+    Mux16(a=imm6, b=true, sel=instruction[5], out=imm6Sign);
+    Or16(a=imm6, b=imm6Sign, out=imm16I);
+
+    // 8-bit immediate for L-Type
+    And16(a=false, b=false, out=imm8);
+    Or(a=instruction[0], b=false, out=imm8[0]);
+    Or(a=instruction[1], b=false, out=imm8[1]);
+    Or(a=instruction[2], b=false, out=imm8[2]);
+    Or(a=instruction[3], b=false, out=imm8[3]);
+    Or(a=instruction[4], b=false, out=imm8[4]);
+    Or(a=instruction[5], b=false, out=imm8[5]);
+    Or(a=instruction[6], b=false, out=imm8[6]);
+    Or(a=instruction[7], b=false, out=imm8[7]);
+
+    // LUI: Load upper 8 bits
+    ShiftLeft(in=imm8, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm8Upper);
+    ShiftLeft(in=imm8Upper, out=imm16LUI);
+
+    Mux16(a=imm8, b=imm16LUI, sel=isLUI, out=imm16L);
+
+    // Mux for ALU's second operand
+    Mux16(a=rtVal, b=imm16I, sel=h1, out=aluB1);
+    Mux16(a=aluB1, b=imm16L, sel=h2, out=aluB);
+
+    // Register File
+    RegisterFile(
+        in=writeData,
+        rs=instruction[6..8],
+        rt=instruction[3..5],
+        rd=instruction[9..11],
+        load=regWrite,
+        outRs=rsVal,
+        outRt=rtVal
+    );
+
+    // ALU
+    ALU(
+        a=rsVal,
+        b=aluB,
+        control=aluControl,
+        out=aluOut,
+        zero=zero,
+        neg=neg,
+        carry=carry
+    );
+
+    // Mux for data to write to register file
+    Mux16(a=aluOut, b=inM, sel=memToReg, out=writeData);
+
+    // PC
+    PC(in=pcNext, load=pcLoad, inc=pcInc, out[0..14]=pc, out=pcPlus1);
+    Add16(a=pc, b=imm16I, out=branchAddr);
+    Mux16(a=pcPlus1, b=branchAddr, sel=pcSrc, out=pcNext);
+    And(a=true, b=true, out=pcInc); // Always increment unless loading
+    And(a=pcSrc, b=true, out=pcLoad);
+
+    // Memory outputs
+    And16(a=aluOut, b=true, out=addressM);
+    And16(a=rtVal, b=true, out=outM);
+}

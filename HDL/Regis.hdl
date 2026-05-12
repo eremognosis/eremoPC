@@ -1,0 +1,23 @@
+CHIP Regis {
+
+    IN data[16], load;
+    OUT out[16];
+    PARTS:
+    Bit(data=data[0], load=load, out=out[0]);
+Bit(data=data[1], load=load, out=out[1]);
+Bit(data=data[2], load=load, out=out[2]);
+Bit(data=data[3], load=load, out=out[3]);
+Bit(data=data[4], load=load, out=out[4]);
+Bit(data=data[5], load=load, out=out[5]);
+Bit(data=data[6], load=load, out=out[6]);
+Bit(data=data[7], load=load, out=out[7]);
+Bit(data=data[8], load=load, out=out[8]);
+Bit(data=data[9], load=load, out=out[9]);
+Bit(data=data[10], load=load, out=out[10]);
+Bit(data=data[11], load=load, out=out[11]);
+Bit(data=data[12], load=load, out=out[12]);
+Bit(data=data[13], load=load, out=out[13]);
+Bit(data=data[14], load=load, out=out[14]);
+Bit(data=data[15], load=load, out=out[15]);
+
+}

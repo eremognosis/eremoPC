@@ -1,0 +1,10 @@
+CHIP SLT {
+    IN a[16], b[16];
+    OUT out;
+
+    PARTS:
+    Sub16(a=a, b=b, out=subOut);
+    // If a < b, then a - b will be negative.
+    // The most significant bit of the result will be 1.
+    And(a=subOut[15], b=true, out=out);
+}

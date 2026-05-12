@@ -1,0 +1,13 @@
+CHIP Add {
+
+    IN a,b,c;
+    OUT sum, carry;
+    PARTS:
+        Xor(a=a, b=b, out=o1);
+        Xor(a=o1, b=c, out=sum);
+        And(a=a, b=b, out=ab);
+        Or(a=a, b=b, out=apb);
+        And(a=apb, b=c, out=o2);
+        Or(a=o2, b=ab, out=carry);        
+        
+}
